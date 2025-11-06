@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold text-primary">📅 Task Calendar</h2>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary btn-sm">← Back to Dashboard</a>
+  </div>
+
+  <!-- Calendar -->
+  <div id="calendar"></div>
+</div>
+
+<!-- FullCalendar -->
+<link
+  href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css"
+  rel="stylesheet"
+/>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const calendarEl = document.getElementById("calendar");
+
+  const calendar = new FullCalendar.Calendar(calendarEl, {
+    initialView: "dayGridMonth",
+    themeSystem: "bootstrap5",
+    height: "auto",
+    headerToolbar: {
+      left: "prev,next today",
+      center: "title",
+      right: "dayGridMonth,timeGridWeek,timeGridDay,listMonth",
+    },
+    eventDisplay: "block",
+    eventSources: [
+      {
+        url: "{{ url_for('api_calendar_events') }}",
+        method: "GET",
+        failure: function () {
+          alert("❌ Failed to load events!");
+        },
+      },
+    ],
+    eventDataTransform: function (event) {
+      // Apply color coding based on status
+      if (event.status === "completed") {
+        event.color = "#28a745"; // green
+      } else if (event.status === "pending") {
+        event.color = "#fd7e14"; // orange
+      } else {
+        event.color = "#0d6efd"; // blue (default)
+      }
+      return event;
+    },
+    eventClick: function (info) {
+      info.jsEvent.preventDefault();
+      if (info.event.url) {
+        window.location.href = info.event.url;
+      }
+    },
+    eventDidMount: function (info) {
+      const desc = info.event.extendedProps.description;
+      const status = info.event.extendedProps.status;
+      const tooltipText =
+        (status ? `Status: ${status}\n` : "") +
+        (desc ? `Description: ${desc}` : "");
+      if (tooltipText.trim()) {
+        new bootstrap.Tooltip(info.el, {
+          title: tooltipText,
+          placement: "top",
+          trigger: "hover",
+          container: "body",
+        });
+      }
+    },
+  });
+
+  calendar.render();
+
+  // Real-time update (Socket.IO)
+  const socket = io();
+  socket.on("calendar_update", () => {
+    calendar.refetchEvents();
+  });
+});
+</script>
+
+<style>
+#calendar {
+  background: #fff;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+.fc-toolbar-title {
+  color: #0d6efd;
+  font-weight: bold;
+}
+.fc-event {
+  border-radius: 6px;
+  padding: 4px;
+  font-size: 0.9rem;
+  color: white;
+}
+.fc-day-today {
+  background-color: #e9f3ff !important;
+}
+</style>
+{% endblock %}

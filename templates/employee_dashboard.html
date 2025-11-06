@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-4">
+  <h2 class="mb-3">Employee Performance & Task Dashboard</h2>
+
+  <div class="row">
+    <div class="col-md-4">
+      <div class="card p-3 mb-3">
+        <h5>Total Tasks</h5>
+        <h1 id="total-cards">—</h1>
+      </div>
+      <div class="card p-3 mb-3">
+        <h5>Top Contributors</h5>
+        <ul id="top-creators" class="list-unstyled small"></ul>
+      </div>
+    </div>
+
+    <div class="col-md-8">
+      <div class="card mb-3 p-3">
+        <h5>Tasks by List</h5>
+        <canvas id="cardsByListChart" height="120"></canvas>
+      </div>
+
+      <div class="card mb-3 p-3">
+        <h5>Tasks Created (last 30 days)</h5>
+        <canvas id="cardsByDayChart" height="120"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='employee_dashboard.js') }}"></script>
+{% endblock %}

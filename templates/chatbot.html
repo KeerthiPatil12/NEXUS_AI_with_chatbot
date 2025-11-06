@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block content %}
+
+<link rel="stylesheet" href="{{ url_for('static', filename='chatbot.css') }}">
+
+<div class="container mt-5">
+  <div class="chatbot-container shadow-lg rounded-4 p-3 bg-light">
+    <div class="chatbot-header text-center mb-3">
+      <h3 class="fw-bold text-primary">🧠 Nexus AI — Local Chatbot</h3>
+      <p class="small text-muted">Offline assistant for your workspace — chat, speak, and get task help.</p>
+    </div>
+
+    <!-- Chat Window -->
+    <div class="chat-window border rounded-3 p-3" id="chat-window" role="log" aria-live="polite">
+      <div class="chat-message bot-message">
+        <div class="message-content">
+          <strong>Assistant:</strong> Hi — I'm your local assistant.  
+          Ask me about tasks, deadlines, your calendar, or general help.
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="chat-controls mt-3 d-flex align-items-center">
+      <input id="chat-input" type="text" class="form-control me-2" placeholder="Type your message..." autocomplete="off" />
+      <button id="send-btn" class="btn btn-primary me-2">Send</button>
+      <button id="mic-btn" class="btn btn-outline-secondary" title="Voice input">🎤</button>
+      <label class="ms-3 small text-muted">
+        <input id="tts-toggle" type="checkbox" class="form-check-input me-1" /> Voice replies
+      </label>
+    </div>
+  </div>
+</div>
+
+<script>
+// === UI HELPERS ===
+function addMessage(text, sender='bot') {
+  const chatWindow = document.getElementById('chat-window');
+  const wrapper = document.createElement('div');
+  wrapper.className = 'chat-message ' + (sender === 'bot' ? 'bot-message' : 'user-message');
+  const content = document.createElement('div');
+  content.className = 'message-content';
+  content.innerHTML = (sender === 'bot' ? '<strong>Assistant:</strong> ' : '<strong>You:</strong> ') + text;
+  wrapper.appendChild(content);
+  chatWindow.appendChild(wrapper);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+// === FALLBACK ===
+function clientFallback(message) {
+  const m = message.toLowerCase();
+  if (m.includes('hello') || m.includes('hi')) return 'Hello! How can I help with your tasks today?';
+  if (m.includes('task') || m.includes('todo')) return 'I can help you manage your tasks. What would you like to do?';
+  if (m.includes('calendar') || m.includes('schedule')) return 'Open the calendar to check upcoming tasks.';
+  if (m.includes('deadline') || m.includes('due')) return 'You can view upcoming and overdue tasks in the calendar view.';
+  if (m.includes('help')) return 'I can assist with task management, scheduling, and productivity tips.';
+  if (m.includes('thanks')) return "You're welcome — glad to assist!";
+  return "Sorry, I didn’t catch that. Try asking about boards, lists, or deadlines.";
+}
+
+// === SERVER CALL ===
+async function askServer(message) {
+  try {
+    const resp = await fetch('/api/assistant', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message})
+    });
+    if (!resp.ok) throw new Error('Server error');
+    const data = await resp.json();
+    return data.reply;
+  } catch (e) {
+    console.warn('Server request failed, using client fallback:', e);
+    return clientFallback(message);
+  }
+}
+
+// === TTS ===
+function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  const enabled = document.getElementById('tts-toggle').checked;
+  if (!enabled) return;
+  const ut = new SpeechSynthesisUtterance(text);
+  ut.rate = 1;
+  ut.pitch = 1;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(ut);
+}
+
+// === SEND HANDLER ===
+async function handleSend() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  addMessage(text, 'user');
+  input.value = '';
+
+  // Show typing indicator
+  addMessage('…', 'bot');
+  const reply = await askServer(text);
+
+  // Remove typing bubble
+  const chatWindow = document.getElementById('chat-window');
+  const last = chatWindow.lastChild;
+  if (last && last.querySelector('.message-content')?.innerText.includes('…')) {
+    chatWindow.removeChild(last);
+  }
+
+  addMessage(reply, 'bot');
+  speak(reply);
+}
+
+document.getElementById('send-btn').addEventListener('click', handleSend);
+document.getElementById('chat-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    handleSend();
+  }
+});
+
+// === VOICE INPUT ===
+let recognition = null;
+if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onresult = (event) => {
+    const text = event.results[0][0].transcript;
+    document.getElementById('chat-input').value = text;
+    handleSend();
+  };
+  recognition.onerror = (e) => console.error('Speech recognition error', e);
+}
+
+document.getElementById('mic-btn').addEventListener('click', () => {
+  if (!recognition) {
+    alert('Speech recognition not supported in this browser.');
+    return;
+  }
+  try { recognition.start(); } catch (e) { console.error(e); }
+});
+</script>
+
+{% endblock %}
